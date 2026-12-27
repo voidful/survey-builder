@@ -1,5 +1,12 @@
-body {
-  margin: 0;
-  padding: 0;
-  font-family: sans-serif;
+:root {
+  font: 16px/1.55 system-ui, sans-serif;
+  background-color: #f5f7fa;
+  color: #1d2839;
+  --muted: #4b5f73;
+  --brand: #155451;
+  --line: #d4dee5;
 }
+body { margin: 0; }
+*, *::before, *::after { box-sizing: border-box; }
+button, textarea, input, select { font: inherit; }
+:focus-visible { outline: 3px solid #a34502; outline-offset: 4px; }

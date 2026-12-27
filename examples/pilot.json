@@ -1,0 +1,17 @@
+{
+  "title": "Clarity check",
+  "description": "A · Submit your response.     B · Click Send to save your answers.",
+  "elements": [
+    {
+      "type": "radiogroup",
+      "name": "choice",
+      "title": "Which instruction is clearer?",
+      "choices": [
+        "A",
+        "B",
+        "Tie"
+      ],
+      "isRequired": true
+    }
+  ]
+}

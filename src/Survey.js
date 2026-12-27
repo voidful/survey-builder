@@ -1,73 +1,93 @@
-import React from "react";
+import {useEffect, useRef, useState} from "react";
+import {Model} from "survey-core";
+import {Survey} from "survey-react-ui";
+import {newId, requestJSON, save} from "./api";
 
-import 'survey-core/defaultV2.min.css';
-import {Model} from 'survey-core';
-import {Survey} from 'survey-react-ui';
+function Runner({id, form, preview}) {
+  const [submission, setSubmission] = useState(null);
+  const [error, setError] = useState("");
+  const [receipt, setReceipt] = useState(null);
+  const inFlight = useRef(false);
+  const started = useRef(false);
+  const heading = useRef(null);
 
-class SurveyPage extends React.Component {
-
-    constructor(props) {
-        super(props);
-        this.state = {
-            model: {},
-            loading: true
-        }
-        this.componentDidMount = this.componentDidMount.bind(this);
-        this.onComplete = this.onComplete.bind(this);
-        this.onValueChanged = this.onValueChanged.bind(this);
+  async function send(payload) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setError("");
+    try {
+      setReceipt(await save(payload));
+    } catch (e) {
+      setError(e.message || "Unable to reach the server.");
+    } finally {
+      inFlight.current = false;
     }
+  }
 
-    onValueChanged(result) {
-        console.log("value changed!");
-    }
+  const [survey] = useState(() => {
+    const model = new Model(structuredClone(form));
+    model.completeText = preview ? "Finish preview" : "Submit response";
+    model.showCompletedPage = false;
+    // SurveyJS handles form validation. Only our acknowledged receipt can
+    // replace the form with a success message. A retry reuses the same data.
+    model.onCompleting.add((sender, options) => {
+      options.allow = false;
+      if (started.current) return;
+      const payload = {survey_id: id, submission_id: newId(), content: form,
+        user_response: structuredClone(sender.data)};
+      started.current = true;
+      setSubmission(payload);
+      if (!preview) send(payload);
+    });
+    return model;
+  });
 
-    onComplete(result) {
-        console.log("Complete! " + JSON.stringify(result.data));
-        fetch(window.location.origin + "/result", {
-            method: 'POST',
-            body: JSON.stringify({'user_response': result.data, 'content': this.state.model}),
-            headers: new Headers({
-                'Content-Type': 'application/json'
-            })
-        })
-            .catch(e => {
-                console.log(e);
-            })
-    }
+  useEffect(() => {
+    heading.current?.focus();
+  }, [submission, error, receipt]);
 
-    componentDidMount() {
-        fetch(window.location.origin + "/get_survey?id=" + this.props.id)
-            .then(response => response.json())
-            .then(data => this.setState({
-                model: data,
-                loading: false
-            }))
-    }
-
-
-    render() {
-        return (
-            <div className="container">
-                <h2>human evaluation</h2>
-                {this.state.loading ? (
-                        <div className="loading">
-                            <span></span>
-                            <span></span>
-                            <span></span>
-                            <span></span>
-                            <span></span>
-                        </div>
-                    ) :
-                    <Survey
-                        model={new Model(this.state.model)}
-                        onComplete={this.onComplete}
-                        onValueChanged={this.onValueChanged}
-                    />
-                }
-            </div>
-        );
-    }
+  if (!submission) return <div className="runner"><Survey model={survey}/></div>;
+  if (preview) return <section className="panel mint" id="preview-finished">
+    <h2 ref={heading} tabIndex="-1">Preview complete</h2>
+    <p>No response was submitted or saved. These practice answers are visible only here.</p>
+    <pre>{JSON.stringify(submission.user_response, null, 2)}</pre>
+  </section>;
+  if (receipt) return <section className="panel mint" id="receipt">
+    <h2 ref={heading} tabIndex="-1">Response saved</h2>
+    <p>Receipt <code>{receipt.submission_id}</code></p>
+  </section>;
+  if (error) return <section className="panel" role="alert">
+    <h2 ref={heading} tabIndex="-1">Save not confirmed</h2>
+    <p>{error}</p>
+    <p>Keep this tab open. Retrying sends the same answers and receipt ID.</p>
+    <button className="btn main" onClick={() => send(submission)}>Retry submission</button>
+  </section>;
+  return <p role="status" ref={heading} tabIndex="-1">Saving your response…</p>;
 }
 
-export {SurveyPage}
-
+export function SurveyPage({draft, id, preview, editor}) {
+  const [form, setForm] = useState(draft);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (draft) return;
+    let active = true;
+    setError("");
+    requestJSON("/get_survey?" + new URLSearchParams({id})).then(data => {
+      if (active) setForm(data);
+    }).catch(e => {
+      if (active) setError(e.message || "Cannot open this survey.");
+    });
+    return () => { active = false; };
+  }, [id, draft, attempt]);
+  return <>
+    <p className="kicker">{preview ? "PREVIEW · NO SUBMISSION" : "LIVE SURVEY · " + id}</p>
+    <h1>{preview ? "Practice run" : "Human evaluation"}</h1>
+    <p className="mode">{preview ? "Your answers will not be sent." :
+      "Submit response sends your answers to this server. Wait for a receipt before leaving."}</p>
+    {error ? <section className="panel" role="alert"><p>{error}</p>
+      <button className="btn" onClick={() => setAttempt(n => n + 1)}>Retry</button></section> :
+      form ? <Runner id={id} form={form} preview={preview}/> : <p role="status">Loading survey…</p>}
+    {editor && <button className="btn" onClick={editor}>Back to editor</button>}
+  </>;
+}
