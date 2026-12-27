@@ -52,3 +52,20 @@ test("only a matching affirmative receipt confirms persistence", async () => {
   assert.equal((await save(payload, responder)).duplicate, true);
   assert.deepEqual(calls, [JSON.stringify(payload), JSON.stringify(payload)]);
 });
+
+test("draft errors point to the first invalid field after a reorder", () => {
+  const draft = makeDraft(pilot);
+  const invalid = field => assert.throws(() => definition(draft), {field});
+  draft.questions = addQuestion(draft.questions);
+  invalid("prompt-1");
+  draft.questions = move(draft.questions, 1, 0);
+  invalid("prompt-0");
+  draft.questions[0].title = "Pick one";
+  draft.questions[0].choices = "same\n same ";
+  invalid("choices-0");
+  draft.title = " ";
+  invalid("draft-title");
+  draft.title = "Pilot";
+  draft.questions = [];
+  invalid("add-question");
+});

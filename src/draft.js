@@ -15,17 +15,21 @@ export function move(questions, from, to) {
   return next;
 }
 
+function invalid(field, message) {
+  return Object.assign(new Error(message), {field});
+}
+
 export function definition(draft) {
-  if (!draft.title.trim()) throw new Error("Give your survey a title.");
-  if (!draft.questions.length) throw new Error("Add a question.");
+  if (!draft.title.trim()) throw invalid("draft-title", "Give your survey a title.");
+  if (!draft.questions.length) throw invalid("add-question", "Add a question.");
   const elements = draft.questions.map((q, i) => {
     const title = q.title.trim();
-    if (!title) throw new Error(`Write a prompt for question ${i + 1}.`);
+    if (!title) throw invalid("prompt-" + i, `Write a prompt for question ${i + 1}.`);
     const item = {name: q.name, type: q.type, title, isRequired: q.isRequired};
     if (q.type === "radiogroup" || q.type === "checkbox") {
       const choices = q.choices.split("\n").map(v => v.trim()).filter(Boolean);
       if (choices.length < 2 || choices.length !== new Set(choices).size) {
-        throw new Error(`Question ${i + 1} needs at least two choices with no duplicates.`);
+        throw invalid("choices-" + i, `Question ${i + 1} needs at least two choices with no duplicates.`);
       }
       item.choices = choices;
     }
