@@ -4,6 +4,8 @@ Create a small questionnaire, rehearse it without recording answers, then serve 
 
 建立問卷後，先用 **Preview draft** 試填。預覽不送出答案。確認內容後下載 JSON，放到伺服器的 `surveys/`，在首頁按 **Refresh**。用 **Open survey** 填答時，看到 **Response saved** 和收件編號才算保存。
 
+[Examples](examples) · [Dependencies](requirements.txt) · [Tests](tests) · [Source](src)
+
 ## Start locally
 
 Use Python 3.10+ and Node.js 22. From the repository root on macOS or Linux:
